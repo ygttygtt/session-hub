@@ -7,7 +7,8 @@
     "build:web": "pnpm --filter @session-manager/web build",
     "build:server": "pnpm --filter @session-manager/server build",
     "build:app": "tsc",
-    "package": "pnpm build:web && pnpm build:server && pnpm build:app && electron-builder --win --config",
+    "resolve-deps": "node scripts/resolve-symlinks.js",
+    "package": "pnpm build:web && pnpm build:server && pnpm build:app && pnpm resolve-deps && electron-builder --win --config",
     "typecheck": "tsc --noEmit"
   },
   "build": {
@@ -25,7 +26,7 @@
         "to": "server"
       },
       {
-        "from": "../server/node_modules",
+        "from": "../server/node_modules_resolved",
         "to": "server/node_modules"
       },
       {
