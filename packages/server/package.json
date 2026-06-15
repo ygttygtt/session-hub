@@ -1,0 +1,23 @@
+{
+  "name": "@session-manager/server",
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@session-manager/shared": "workspace:*",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "sql.js": "^1.14.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.0",
+    "@types/express": "^5.0.0",
+    "@types/sql.js": "^1.4.11",
+    "tsx": "^4.0.0",
+    "typescript": "^5.8.0"
+  }
+}

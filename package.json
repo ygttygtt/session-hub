@@ -1,0 +1,14 @@
+{
+  "name": "session-manager",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"pnpm --filter @session-manager/server dev\" \"pnpm --filter @session-manager/web dev\"",
+    "dev:desktop": "concurrently -n server,web,desktop -c blue,green,yellow \"pnpm --filter @session-manager/server dev\" \"pnpm --filter @session-manager/web dev\" \"pnpm --filter @session-manager/desktop dev\"",
+    "build": "pnpm --filter @session-manager/shared build && pnpm --filter @session-manager/server build && pnpm --filter @session-manager/web build",
+    "package": "pnpm --filter @session-manager/desktop package",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  }
+}

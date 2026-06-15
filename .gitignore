@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+*.tsbuildinfo
+**/*.js.map
+
+# TSC build artifacts in web package
+packages/web/src/**/*.js
+
+# Vite
+.vite/
+
+# Environment
+*.local
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Electron
+packages/desktop/release/
+
+# Logs
+*.log

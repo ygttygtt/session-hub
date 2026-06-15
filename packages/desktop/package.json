@@ -1,0 +1,61 @@
+{
+  "name": "@session-manager/desktop",
+  "version": "1.0.0",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsc && electron .",
+    "build:web": "pnpm --filter @session-manager/web build",
+    "build:server": "pnpm --filter @session-manager/server build",
+    "build:app": "tsc",
+    "package": "pnpm build:web && pnpm build:server && pnpm build:app && electron-builder --win --config",
+    "typecheck": "tsc --noEmit"
+  },
+  "build": {
+    "appId": "com.session-manager.app",
+    "productName": "Session Manager",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../server/dist",
+        "to": "server"
+      },
+      {
+        "from": "../server/node_modules",
+        "to": "server/node_modules"
+      },
+      {
+        "from": "../web/dist",
+        "to": "web/dist"
+      },
+      {
+        "from": "../shared/dist",
+        "to": "shared/dist"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@session-manager/server": "workspace:*",
+    "@session-manager/web": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.8.0",
+    "@types/node": "^22.0.0"
+  }
+}
