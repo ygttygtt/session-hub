@@ -2,11 +2,11 @@ import { useRef, useEffect, useCallback } from "react"
 import gsap from "gsap"
 import type { ToolType } from "@session-manager/shared"
 
-const tools: { id: ToolType | "all"; label: string; icon: string }[] = [
-  { id: "all", label: "全部", icon: "◎" },
-  { id: "mimo", label: "MiMo", icon: "◈" },
-  { id: "claude", label: "Claude", icon: "◇" },
-  { id: "codex", label: "Codex", icon: "◆" },
+const tools: { id: ToolType | "all"; label: string; icon: string; color: string }[] = [
+  { id: "all", label: "全部", icon: "◎", color: "var(--accent)" },
+  { id: "mimo", label: "MiMo", icon: "◈", color: "var(--tag-mimo)" },
+  { id: "claude", label: "Claude", icon: "◇", color: "var(--tag-cla)" },
+  { id: "codex", label: "Codex", icon: "◆", color: "var(--tag-codex)" },
 ]
 
 interface Props {
@@ -43,12 +43,13 @@ export function Island(props: Props) {
     return () => { tl.kill() }
   }, [])
 
-  // Position cursor to active tab (pure DOM, no React state conflicts)
+  // Position cursor to active tab with tool color
   const positionCursor = useCallback(() => {
     const container = containerRef.current
     const cursor = cursorRef.current
+    const activeTool = tools.find((t) => t.id === tool)
     const activeTab = tabRefs.current.get(tool)
-    if (!container || !cursor || !activeTab) return
+    if (!container || !cursor || !activeTab || !activeTool) return
 
     const cr = container.getBoundingClientRect()
     const tr = activeTab.getBoundingClientRect()
@@ -56,6 +57,7 @@ export function Island(props: Props) {
       left: tr.left - cr.left,
       width: tr.width,
       opacity: 1,
+      background: activeTool.color,
       duration: 0.3,
       ease: "back.out(1.5)",
       overwrite: "auto",
@@ -100,6 +102,7 @@ export function Island(props: Props) {
               opacity: 0,
               pointerEvents: "none",
               zIndex: 0,
+              transition: "background 0.15s ease",
             }}
           />
           {tools.map((t) => {
@@ -119,7 +122,8 @@ export function Island(props: Props) {
                   gsap.to(cursor, {
                     left: tr.left - cr.left,
                     width: tr.width,
-                    opacity: t.id === tool ? 1 : 0.45,
+                    opacity: t.id === tool ? 1 : 0.5,
+                    background: t.color,
                     duration: 0.2,
                     ease: "power2.out",
                     overwrite: "auto",
