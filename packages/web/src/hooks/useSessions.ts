@@ -41,11 +41,35 @@ export async function deleteSession(tool: string, id: string): Promise<boolean> 
   return data.ok
 }
 
-export async function resumeSession(tool: string, id: string): Promise<void> {
-  await fetch(`/api/sessions/${tool}/${id}/resume`, { method: "POST" })
+export async function resumeSession(tool: string, id: string, dangerouslySkipPermissions = false, admin = false): Promise<void> {
+  await fetch(`/api/sessions/${tool}/${id}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dangerouslySkipPermissions, admin }),
+  })
 }
 
 export async function searchSessions(q: string): Promise<Session[]> {
   const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
   return res.json()
+}
+
+export async function batchDeleteSessions(sessions: Array<{ tool: string; id: string }>): Promise<Array<{ tool: string; id: string; ok: boolean }>> {
+  const res = await fetch("/api/sessions/batch/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessions }),
+  })
+  const data = await res.json()
+  return data.results
+}
+
+export async function batchResumeSessions(sessions: Array<{ tool: string; id: string }>, dangerouslySkipPermissions = false, admin = false): Promise<Array<{ tool: string; id: string; ok: boolean }>> {
+  const res = await fetch("/api/sessions/batch/resume", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessions, dangerouslySkipPermissions, admin }),
+  })
+  const data = await res.json()
+  return data.results
 }

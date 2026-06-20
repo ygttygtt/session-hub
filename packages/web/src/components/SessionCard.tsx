@@ -1,84 +1,95 @@
+import { useRef, useState } from "react"
+import gsap from "gsap"
 import type { Session } from "@session-manager/shared"
 
-const toolColors: Record<string, string> = {
-  mimo: "var(--tag-mimo)",
-  claude: "var(--tag-cla)",
-  codex: "var(--tag-codex)",
-}
-
-const toolLabels: Record<string, string> = {
-  mimo: "MiMo",
-  claude: "Claude",
-  codex: "Codex",
-}
+const toolColors: Record<string, string> = { mimo: "var(--tag-mimo)", claude: "var(--tag-cla)", codex: "var(--tag-codex)" }
 
 function timeAgo(ts: number): string {
-  const diff = Date.now() - ts
-  const min = Math.floor(diff / 60000)
-  if (min < 1) return "just now"
-  if (min < 60) return `${min}m ago`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr}h ago`
-  const d = Math.floor(hr / 24)
-  if (d < 7) return `${d}d ago`
-  return `${Math.floor(d / 7)}w ago`
+  const d = Date.now() - ts, m = Math.floor(d / 60000)
+  if (m < 1) return "刚刚"
+  if (m < 60) return `${m}分钟前`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}小时前`
+  const dd = Math.floor(h / 24)
+  return dd < 7 ? `${dd}天前` : `${Math.floor(dd / 7)}周前`
 }
 
 interface Props {
   session: Session
   selected: boolean
+  checked: boolean
   onSelect: () => void
+  onCheck: (checked: boolean) => void
   onResume: () => void
   onDelete: () => void
 }
 
-export function SessionCard({ session, selected, onSelect, onResume, onDelete }: Props) {
+export function SessionCard({ session, selected, checked, onSelect, onCheck, onResume, onDelete }: Props) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [hovered, setHovered] = useState(false)
+
+  const handleClick = () => {
+    if (ref.current) gsap.fromTo(ref.current, { scale: 0.97 }, { scale: 1, duration: 0.2, ease: "back.out(2)" })
+    onSelect()
+  }
+
+  // Selected: dark background with white text
+  // Normal: transparent, hover shows bg-2
+  const bg = selected ? "var(--fg)" : hovered ? "var(--bg-2)" : "transparent"
+  const textColor = selected ? "var(--bg)" : "var(--fg)"
+  const subColor = selected ? "var(--bg-1)" : "var(--fg-2)"
+
   return (
     <div
-      onClick={onSelect}
-      className="px-3 py-2.5 cursor-pointer rounded-md transition-colors"
+      ref={ref}
+      data-item
+      onClick={handleClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{
-        background: selected ? "var(--bg-secondary)" : "transparent",
-        borderLeft: selected ? "2px solid var(--accent)" : "2px solid transparent",
+        padding: "7px 10px",
+        marginBottom: 1,
+        borderRadius: 8,
+        background: bg,
+        cursor: "pointer",
+        transition: "background 0.12s ease",
       }}
     >
-      <div className="flex items-center gap-2 mb-1">
-        <span
-          className="text-xs px-1.5 py-0.5 rounded font-medium"
-          style={{ background: toolColors[session.tool], color: "#fff" }}
-        >
-          {toolLabels[session.tool]}
-        </span>
-        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          {timeAgo(session.updatedAt)}
-        </span>
+      {/* Row 1: badge + time */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+        <div onClick={(e) => { e.stopPropagation(); onCheck(!checked) }} style={{ width: 13, height: 13, borderRadius: 3, border: checked ? "none" : `1.5px solid ${selected ? "var(--bg-1)" : "var(--border)"}`, background: checked ? (selected ? "var(--bg)" : "var(--fg)") : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: checked || hovered ? 1 : 0, transition: "opacity 0.1s ease" }}>
+          {checked && <svg width="7" height="7" viewBox="0 0 8 8" fill="none"><path d="M1.5 4l2 2 3-3.5" stroke={selected ? "var(--fg)" : "var(--bg)"} strokeWidth="2" strokeLinecap="round" /></svg>}
+        </div>
+        <span style={{ fontSize: 9, fontWeight: 600, padding: "1px 5px", borderRadius: 3, background: selected ? "var(--bg-2)" : toolColors[session.tool], color: selected ? "var(--fg)" : "#fff", letterSpacing: "0.05em" }}>{session.tool.toUpperCase()}</span>
+        <span style={{ fontSize: 10, color: subColor, marginLeft: "auto" }}>{timeAgo(session.updatedAt)}</span>
       </div>
-      <div className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
-        {session.title}
-      </div>
-      <div className="flex items-center justify-between mt-1">
-        <span className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          {session.messageCount} msgs
-        </span>
-        <div className="flex gap-1">
-          <button
-            onClick={(e) => { e.stopPropagation(); onResume() }}
-            className="text-xs px-2 py-0.5 rounded"
-            style={{ background: "var(--accent)", color: "#fff" }}
-            title="Restore in terminal"
-          >
-            ▶
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onDelete() }}
-            className="text-xs px-2 py-0.5 rounded"
-            style={{ background: "var(--danger)", color: "#fff" }}
-            title="Delete session"
-          >
-            🗑
-          </button>
+
+      {/* Row 2: title */}
+      <div style={{ fontSize: 12, fontWeight: selected ? 600 : 400, color: textColor, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginBottom: 4, paddingLeft: 19 }}>{session.title}</div>
+
+      {/* Row 3: msgs + actions */}
+      <div style={{ display: "flex", alignItems: "center", paddingLeft: 19 }}>
+        <span style={{ fontSize: 10, color: subColor }}>{session.messageCount} 条</span>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 3, opacity: hovered || selected ? 1 : 0, transition: "opacity 0.12s ease" }}>
+          <CircleBtn onClick={onResume} selected={selected} title="恢复">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><path d="M1.5 0.5v7l5.5-3.5z" /></svg>
+          </CircleBtn>
+          <CircleBtn onClick={onDelete} selected={selected} destructive title="删除">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 2l4 4M6 2l-4 4" /></svg>
+          </CircleBtn>
         </div>
       </div>
     </div>
+  )
+}
+
+function CircleBtn({ onClick, selected, destructive, title, children }: { onClick: (e: React.MouseEvent) => void; selected: boolean; destructive?: boolean; title: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const bg = selected ? "var(--bg-2)" : destructive ? "var(--destructive)" : "var(--fg)"
+  const fg = selected ? (destructive ? "var(--destructive)" : "var(--fg)") : "var(--bg)"
+  return (
+    <button ref={ref} onClick={(e) => { e.stopPropagation(); onClick(e) }} title={title} onMouseDown={(e) => { e.stopPropagation(); ref.current && gsap.to(ref.current, { scale: 0.7, duration: 0.05 }) }} onMouseUp={() => ref.current && gsap.to(ref.current, { scale: 1, duration: 0.2, ease: "back.out(4)" })} style={{ width: 18, height: 18, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: bg, color: fg }}>
+      {children}
+    </button>
   )
 }

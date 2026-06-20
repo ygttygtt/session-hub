@@ -5,20 +5,21 @@ interface ThemeStore {
   toggle: () => void
 }
 
-const saved = typeof localStorage !== "undefined" && localStorage.getItem("theme") === "dark"
-const prefersDark = typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
+const saved = localStorage.getItem("theme")
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+const initial = saved ? saved === "dark" : prefersDark
 
 export const useThemeStore = create<ThemeStore>((set) => ({
-  dark: saved || (!localStorage.getItem("theme") && prefersDark),
+  dark: initial,
   toggle: () =>
     set((state) => {
       const next = !state.dark
-      document.documentElement.classList.toggle("dark", next)
+      document.documentElement.setAttribute("data-theme", next ? "dark" : "")
       localStorage.setItem("theme", next ? "dark" : "light")
       return { dark: next }
     }),
 }))
 
-if (saved || (!localStorage.getItem("theme") && prefersDark)) {
-  document.documentElement.classList.add("dark")
+if (initial) {
+  document.documentElement.setAttribute("data-theme", "dark")
 }

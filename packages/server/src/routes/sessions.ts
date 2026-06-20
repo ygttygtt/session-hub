@@ -1,5 +1,6 @@
 import { Router } from "express"
 import { spawn } from "node:child_process"
+import fs from "node:fs"
 import type { Session } from "@session-manager/shared"
 import { getMimoSessions, getMimoMessages, deleteMimoSession } from "../readers/mimo"
 import { getClaudeSessions, getClaudeMessages, deleteClaudeSession } from "../readers/claude"
@@ -16,8 +17,11 @@ async function allSessions(): Promise<Session[]> {
   return [...mimo, ...claude, ...codex]
 }
 
-router.get("/projects", async (_req, res) => {
-  const sessions = await allSessions()
+router.get("/projects", async (req, res) => {
+  const { tool } = req.query
+  let sessions = await allSessions()
+  if (tool && tool !== "all") sessions = sessions.filter((s) => s.tool === tool)
+
   const grouped = new Map<string, Session[]>()
   for (const s of sessions) {
     const list = grouped.get(s.projectPath) || []
@@ -73,26 +77,41 @@ router.delete("/sessions/:tool/:id", async (req, res) => {
 
 router.post("/sessions/:tool/:id/resume", async (req, res) => {
   const { tool, id } = req.params
+  const { dangerouslySkipPermissions } = req.body
   const sessions = await allSessions()
   const session = sessions.find((s) => s.tool === tool && s.id === id)
   if (!session) { res.status(404).json({ error: "Session not found" }); return }
 
+  const { admin } = req.body
   const cwd = session.projectPath
   let cmd: string
   switch (tool) {
     case "mimo": cmd = "mimocode"; break
-    case "claude": cmd = `claude --resume ${id}`; break
+    case "claude": cmd = `claude --resume ${id}${dangerouslySkipPermissions ? " --dangerously-skip-permissions" : ""}`; break
     case "codex": cmd = `codex resume ${id}`; break
     default: res.status(400).json({ error: "Unknown tool" }); return
   }
 
   try {
-    spawn("pwsh.exe", ["-NoExit", "-Command", cmd], {
-      cwd,
-      detached: true,
-      stdio: "ignore",
-      shell: true,
-    }).unref()
+    if (!fs.existsSync(cwd)) {
+      res.status(400).json({ error: `Directory not found: ${cwd}` })
+      return
+    }
+
+    // Use PowerShell 7 (pwsh) directly — more reliable than wt
+    if (admin) {
+      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+        detached: true,
+        stdio: "ignore",
+        shell: true,
+      }).unref()
+    } else {
+      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+        detached: true,
+        stdio: "ignore",
+        shell: true,
+      }).unref()
+    }
     res.json({ ok: true, command: cmd, cwd })
   } catch (err) {
     res.status(500).json({ error: String(err) })
@@ -110,6 +129,74 @@ router.get("/search", async (req, res) => {
       s.preview.toLowerCase().includes(q)
   )
   res.json(filtered)
+})
+
+router.post("/sessions/batch/delete", async (req, res) => {
+  const { sessions } = req.body
+  if (!Array.isArray(sessions)) { res.status(400).json({ error: "sessions array required" }); return }
+
+  const results = []
+  for (const { tool, id } of sessions) {
+    let ok = false
+    switch (tool) {
+      case "mimo": ok = await deleteMimoSession(id); break
+      case "claude": ok = deleteClaudeSession(id); break
+      case "codex": ok = await deleteCodexSession(id); break
+    }
+    results.push({ tool, id, ok })
+  }
+  res.json({ results })
+})
+
+router.post("/sessions/batch/resume", async (req, res) => {
+  const { sessions, dangerouslySkipPermissions, admin } = req.body
+  if (!Array.isArray(sessions)) { res.status(400).json({ error: "sessions array required" }); return }
+
+  const allS = await allSessions()
+  const results = []
+
+  for (const { tool, id } of sessions) {
+    const session = allS.find((s) => s.tool === tool && s.id === id)
+    if (!session) { results.push({ tool, id, ok: false, error: "Not found" }); continue }
+
+    let cmd: string
+    switch (tool) {
+      case "mimo": cmd = "mimocode"; break
+      case "claude": cmd = `claude --resume ${id}${dangerouslySkipPermissions ? " --dangerously-skip-permissions" : ""}`; break
+      case "codex": cmd = `codex resume ${id}`; break
+      default: results.push({ tool, id, ok: false, error: "Unknown tool" }); continue
+    }
+
+    try {
+      const cwd = session.projectPath
+      if (!fs.existsSync(cwd)) {
+        results.push({ tool, id, ok: false, error: `Directory not found: ${cwd}` })
+        continue
+      }
+
+      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+        detached: true,
+        stdio: "ignore",
+        shell: true,
+      }).unref()
+      results.push({ tool, id, ok: true, command: cmd, cwd: session.projectPath })
+    } catch (err) {
+      results.push({ tool, id, ok: false, error: String(err) })
+    }
+  }
+  res.json({ results })
+})
+
+router.post("/open-explorer", async (req, res) => {
+  const { path } = req.body
+  if (!path) { res.status(400).json({ error: "path required" }); return }
+
+  try {
+    spawn("explorer", [path], { detached: true, stdio: "ignore", shell: true }).unref()
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: String(err) })
+  }
 })
 
 export default router

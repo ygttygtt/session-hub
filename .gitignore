@@ -4,6 +4,7 @@ node_modules_resolved/
 
 # Build output
 dist/
+dist-test/
 release/
 *.tsbuildinfo
 **/*.js.map

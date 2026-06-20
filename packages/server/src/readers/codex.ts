@@ -29,7 +29,8 @@ export async function getCodexSessions(): Promise<Session[]> {
       cwd as projectPath,
       created_at_ms as createdAt,
       updated_at_ms as updatedAt,
-      first_user_message as preview
+      first_user_message as preview,
+      rollout_path
     FROM threads
     WHERE archived = 0
     ORDER BY updated_at_ms DESC
@@ -37,16 +38,35 @@ export async function getCodexSessions(): Promise<Session[]> {
 
   if (!result.length) return []
 
-  return result[0].values.map((row) => ({
-    id: row[0] as string,
-    tool: "codex" as const,
-    title: (row[1] as string) || "Untitled",
-    projectPath: (row[2] as string) || "",
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-    messageCount: 0,
-    preview: ((row[5] as string) || "").slice(0, 120),
-  }))
+  return result[0].values.map((row) => {
+    const rolloutPath = (row[6] as string) || ""
+    let messageCount = 0
+    if (rolloutPath && fs.existsSync(rolloutPath)) {
+      try {
+        const content = fs.readFileSync(rolloutPath, "utf-8")
+        for (const line of content.split("\n")) {
+          if (!line) continue
+          try {
+            const record = JSON.parse(line)
+            if (record.type === "event_msg" && (record.payload?.type === "user_message" || record.payload?.type === "agent_message")) {
+              messageCount++
+            }
+          } catch { /* skip */ }
+        }
+      } catch { /* skip */ }
+    }
+
+    return {
+      id: row[0] as string,
+      tool: "codex" as const,
+      title: (row[1] as string) || "Untitled",
+      projectPath: (row[2] as string) || "",
+      createdAt: row[3] as number,
+      updatedAt: row[4] as number,
+      messageCount,
+      preview: ((row[5] as string) || "").slice(0, 120),
+    }
+  })
 }
 
 export async function getCodexMessages(sessionId: string, limit = 20): Promise<Message[]> {

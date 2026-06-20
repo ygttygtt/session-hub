@@ -6,12 +6,31 @@ import type { Session, Message } from "@session-manager/shared"
 const CLAUDE_DIR = path.join(os.homedir(), ".claude", "projects")
 
 function decodeProjectPath(dirName: string): string {
+  // Claude encodes paths by replacing \ and _ with - (lossy).
   // E-ObsidianPlugin -> E:\ObsidianPlugin
-  const parts = dirName.split("-")
-  if (parts.length >= 2 && parts[0].length === 1) {
-    return parts[0] + ":\\" + parts.slice(1).join("\\")
+  // E--YGTT-Project-Mimo-Session -> E:\YGTT_Project\Mimo_Session (guessed)
+  const parts = dirName.split("-").filter(Boolean)
+  if (parts.length < 2 || parts[0].length !== 1) {
+    return dirName.replace(/-/g, path.sep)
   }
-  return dirName.replace(/-/g, path.sep)
+
+  const drive = parts[0] + ":\\"
+  const rest = parts.slice(1)
+  const direct = drive + rest.join("\\")
+  if (fs.existsSync(direct)) return direct
+
+  // Try underscore combinations (2^(n-1) possibilities, but n is usually small)
+  for (let mask = 0; mask < 1 << (rest.length - 1); mask++) {
+    let candidate = rest[0]
+    for (let i = 1; i < rest.length; i++) {
+      candidate += (mask & (1 << (i - 1))) ? "_" : "\\"
+      candidate += rest[i]
+    }
+    const full = drive + candidate
+    if (fs.existsSync(full)) return full
+  }
+
+  return direct
 }
 
 interface ClaudeRecord {
