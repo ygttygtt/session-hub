@@ -98,18 +98,18 @@ router.post("/sessions/:tool/:id/resume", async (req, res) => {
       return
     }
 
-    // Use PowerShell 7 (pwsh) directly — more reliable than wt
+    // Windows Terminal + pwsh7
+    const wtArgs = ["-d", cwd, "pwsh", "-NoExit", "-Command", cmd]
     if (admin) {
-      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+      spawn("powershell", ["-Command", `Start-Process wt -ArgumentList '${wtArgs.join(" ")}' -Verb RunAs`], {
         detached: true,
         stdio: "ignore",
         shell: true,
       }).unref()
     } else {
-      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+      spawn("wt", wtArgs, {
         detached: true,
         stdio: "ignore",
-        shell: true,
       }).unref()
     }
     res.json({ ok: true, command: cmd, cwd })
@@ -174,10 +174,9 @@ router.post("/sessions/batch/resume", async (req, res) => {
         continue
       }
 
-      spawn("pwsh", ["-NoExit", "-Command", `Set-Location '${cwd}'; ${cmd}`], {
+      spawn("wt", ["-d", cwd, "pwsh", "-NoExit", "-Command", cmd], {
         detached: true,
         stdio: "ignore",
-        shell: true,
       }).unref()
       results.push({ tool, id, ok: true, command: cmd, cwd: session.projectPath })
     } catch (err) {
