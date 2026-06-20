@@ -8,6 +8,7 @@ import { SessionDetail } from "./components/SessionDetail"
 import { ConfirmDialog } from "./components/ConfirmDialog"
 import { Island } from "./components/Island"
 import { ContextMenu, type ContextMenuItem } from "./components/ContextMenu"
+import { DiscoverView } from "./components/DiscoverView"
 
 export function App() {
   const [tool, setTool] = useState<ToolType | "all">("all")
@@ -19,6 +20,7 @@ export function App() {
   const [adminMode, setAdminMode] = useState(false)
   const [viewMode, setViewMode] = useState<"tree" | "explorer">("tree")
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; session: Session } | null>(null)
+  const [discoverOpen, setDiscoverOpen] = useState(false)
   const { dark, toggle } = useThemeStore()
 
   const { projects, refresh } = useSessions(tool)
@@ -132,6 +134,7 @@ export function App() {
         onSelectAll={() => setSelectedSessions(allSessions)}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((v) => v === "tree" ? "explorer" : "tree")}
+        onDiscover={() => setDiscoverOpen(true)}
       />
 
       <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
@@ -150,7 +153,7 @@ export function App() {
           <div style={{ padding: "10px 0 10px 10px", flexShrink: 0, display: "flex" }}>
             <div style={{ width: 380, flexShrink: 0, borderRadius: 14, background: "var(--bg-1)", border: "1px solid var(--border)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
               <ExplorerView
-                sessions={allSessions}
+                projects={filteredProjects}
                 selectedId={selected ? `${selected.tool}-${selected.id}` : null}
                 selectedIds={selectedIds}
                 onSelect={setSelected}
@@ -189,6 +192,18 @@ export function App() {
           y={contextMenu.y}
           items={getContextMenuItems(contextMenu.session)}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      {discoverOpen && (
+        <DiscoverView
+          sessions={allSessions}
+          onBatchDelete={async (sessions) => {
+            await batchDeleteSessions(sessions.map((s) => ({ tool: s.tool, id: s.id })))
+            setDiscoverOpen(false)
+            refresh()
+          }}
+          onClose={() => setDiscoverOpen(false)}
         />
       )}
     </div>

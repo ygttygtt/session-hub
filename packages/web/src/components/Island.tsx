@@ -27,10 +27,11 @@ interface Props {
   onSelectAll?: () => void
   viewMode: "tree" | "explorer"
   onToggleViewMode: () => void
+  onDiscover?: () => void
 }
 
 export function Island(props: Props) {
-  const { tool, onToolChange, searchQ, onSearch, dark, onToggleTheme, selectedCount, skipPermissions, onToggleSkipPermissions, adminMode, onToggleAdminMode, onBatchResume, onBatchDelete, onClearSelection, onSelectAll, viewMode, onToggleViewMode } = props
+  const { tool, onToolChange, searchQ, onSearch, dark, onToggleTheme, selectedCount, skipPermissions, onToggleSkipPermissions, adminMode, onToggleAdminMode, onBatchResume, onBatchDelete, onClearSelection, onSelectAll, viewMode, onToggleViewMode, onDiscover } = props
   const ref = useRef<HTMLDivElement>(null)
   const cursorRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
@@ -132,7 +133,7 @@ export function Island(props: Props) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  padding: "5px 12px",
+                  padding: "5px 12px 7px",
                   borderRadius: 9,
                   fontSize: 12,
                   fontWeight: active ? 600 : 400,
@@ -145,6 +146,19 @@ export function Island(props: Props) {
               >
                 <span style={{ fontSize: 10, marginRight: 4, opacity: active ? 1 : 0.5 }}>{t.icon}</span>
                 {t.label}
+                {/* Active indicator dot */}
+                <div style={{
+                  position: "absolute",
+                  bottom: 2,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  width: active ? 16 : 0,
+                  height: 3,
+                  borderRadius: 2,
+                  background: t.color,
+                  opacity: active ? 1 : 0,
+                  transition: "all 0.2s ease",
+                }} />
               </button>
             )
           })}
@@ -164,6 +178,13 @@ export function Island(props: Props) {
             ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>
             : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>}
         </CircleBtn>
+
+        {/* Discover */}
+        {onDiscover && (
+          <CircleBtn onClick={onDiscover} title="发掘无用会话">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /><path d="M11 8v6M8 11h6" /></svg>
+          </CircleBtn>
+        )}
 
         {/* Batch actions */}
         {selectedCount > 0 && (
