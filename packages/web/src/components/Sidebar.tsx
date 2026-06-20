@@ -11,19 +11,46 @@ interface Props {
   onSelectSession: (session: Session, checked: boolean) => void
   onResume: (session: Session) => void
   onDelete: (session: Session) => void
+  onContextMenu: (e: React.MouseEvent, session: Session) => void
 }
 
-export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSelectSession, onResume, onDelete }: Props) {
+export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSelectSession, onResume, onDelete, onContextMenu }: Props) {
   const selectedIds = new Set(selectedSessions.map((s) => `${s.tool}-${s.id}`))
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [width, setWidth] = useState(280)
   const [resizing, setResizing] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const expandedRefs = useRef<Map<string, HTMLDivElement>>(new Map())
 
+  // Animate items when projects change
   useEffect(() => {
     if (!ref.current) return
-    gsap.fromTo(ref.current.querySelectorAll("[data-item]"), { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.2, stagger: 0.025, ease: "power2.out" })
+    gsap.fromTo(ref.current.querySelectorAll("[data-item]"), { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.2, stagger: 0.02, ease: "power2.out" })
   }, [projects])
+
+  const toggleCollapse = useCallback((path: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      const isCollapsing = !next.has(path)
+      if (isCollapsing) {
+        next.add(path)
+      } else {
+        next.delete(path)
+        // Animate expand
+        requestAnimationFrame(() => {
+          const el = expandedRefs.current.get(path)
+          if (!el) return
+          const children = el.children
+          gsap.fromTo(el, { height: 0, opacity: 0 }, { height: "auto", opacity: 1, duration: 0.3, ease: "power2.out" })
+          gsap.fromTo(Array.from(children), { opacity: 0, x: -10, scale: 0.96 }, { opacity: 1, x: 0, scale: 1, duration: 0.25, stagger: 0.03, ease: "back.out(1.5)", delay: 0.05 })
+        })
+      }
+      return next
+    })
+  }, [])
+
+  const cleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => { return () => { cleanupRef.current?.() } }, [])
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
@@ -31,7 +58,8 @@ export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSe
     const startX = e.clientX
     const startW = width
     const onMove = (e: MouseEvent) => setWidth(Math.min(Math.max(startW + (e.clientX - startX), 200), 420))
-    const onUp = () => { setResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp) }
+    const onUp = () => { setResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); cleanupRef.current = null }
+    cleanupRef.current = () => { document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp) }
     document.addEventListener("mousemove", onMove)
     document.addEventListener("mouseup", onUp)
   }, [width])
@@ -68,36 +96,62 @@ export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSe
         </div>
 
         {/* List */}
-        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "6px 8px" }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "4px 6px" }}>
           {projects.length === 0 ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 140, flexDirection: "column", gap: 8 }}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" strokeWidth="1.5" opacity={0.4}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
               <span style={{ color: "var(--fg-2)", fontSize: 12 }}>暂无会话</span>
             </div>
           ) : (
-            projects.map((project) => {
+            projects.map((project, pi) => {
               const isCollapsed = collapsed.has(project.path)
+              const toolTag = project.sessions[0]?.tool
+              const toolColor = { mimo: "var(--tag-mimo)", claude: "var(--tag-cla)", codex: "var(--tag-codex)" }[toolTag || ""] || "var(--fg-2)"
+
               return (
-                <div key={project.path} data-item style={{ marginBottom: 6 }}>
-                  {/* Project header */}
+                <div key={project.path} data-item style={{ marginBottom: 2 }}>
+                  {/* Project header — Codex style */}
                   <div
-                    onClick={() => setCollapsed((p) => { const n = new Set(p); n.has(project.path) ? n.delete(project.path) : n.add(project.path); return n })}
-                    style={{ display: "flex", alignItems: "center", padding: "7px 10px", borderRadius: 10, cursor: "pointer", transition: "background 0.12s ease", marginBottom: 2 }}
+                    onClick={() => toggleCollapse(project.path)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      padding: "8px 10px",
+                      borderRadius: 10,
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                      marginBottom: 1,
+                      position: "relative",
+                    }}
                     onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-2)")}
                     onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                   >
-                    <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="var(--fg-2)" strokeWidth="1.5" style={{ transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)", transition: "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)", marginRight: 8, flexShrink: 0 }}><path d="M1.5 2.5l2.5 2.5 2.5-2.5" /></svg>
+                    {/* Left accent line */}
+                    <div style={{ position: "absolute", left: 2, top: "25%", height: "50%", width: 3, borderRadius: 2, background: toolColor, opacity: isCollapsed ? 0.3 : 0.8, transition: "opacity 0.2s ease" }} />
+
+                    <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="var(--fg-2)" strokeWidth="1.5" style={{ transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)", transition: "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)", marginRight: 8, flexShrink: 0 }}><path d="M1.5 2.5l2.5 2.5 2.5-2.5" /></svg>
+
+                    {/* Folder icon */}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={toolColor} strokeWidth="2" style={{ marginRight: 8, flexShrink: 0, opacity: 0.7 }}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
+
                     <span style={{ fontSize: 12, fontWeight: 600, color: "var(--fg)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{project.name}</span>
                     <span style={{ fontSize: 10, color: "var(--fg-2)", marginLeft: 8, padding: "1px 7px", borderRadius: 10, background: "var(--bg)", fontWeight: 600 }}>{project.sessions.length}</span>
                   </div>
 
-                  {/* Sessions */}
+                  {/* Sessions — animated expand */}
                   {!isCollapsed && (
-                    <div style={{ marginLeft: 8, paddingLeft: 10, borderLeft: "1px solid var(--border)" }}>
-                      {project.sessions.map((s) => (
-                        <SessionCard key={`${s.tool}-${s.id}`} session={s} selected={selectedId === `${s.tool}-${s.id}`} checked={selectedIds.has(`${s.tool}-${s.id}`)} onSelect={() => onSelect(s)} onCheck={(c) => onSelectSession(s, c)} onResume={() => onResume(s)} onDelete={() => onDelete(s)} />
+                    <div ref={(el) => { if (el) expandedRefs.current.set(project.path, el); else expandedRefs.current.delete(project.path) }} style={{ marginLeft: 16, paddingLeft: 10, borderLeft: "1px solid var(--border)", overflow: "hidden" }}>
+                      {project.sessions.map((s, si) => (
+                        <div key={`${s.tool}-${s.id}`} onContextMenu={(e) => onContextMenu(e, s)}>
+                          <SessionCard session={s} selected={selectedId === `${s.tool}-${s.id}`} checked={selectedIds.has(`${s.tool}-${s.id}`)} onSelect={() => onSelect(s)} onCheck={(c) => onSelectSession(s, c)} onResume={() => onResume(s)} onDelete={() => onDelete(s)} />
+                        </div>
                       ))}
                     </div>
+                  )}
+
+                  {/* Project separator — Codex style */}
+                  {pi < projects.length - 1 && (
+                    <div style={{ height: 1, background: "var(--border)", margin: "4px 10px", opacity: 0.5 }} />
                   )}
                 </div>
               )
