@@ -15,11 +15,24 @@ export function SessionDetail({ session, skipPermissions, adminMode, onResume, o
   const { messages, loading } = useMessages(session?.tool || "", session?.id || null)
   const msgsRef = useRef<HTMLDivElement>(null)
   const hdrRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const resumeRef = useRef<HTMLButtonElement>(null)
   const deleteRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => { if (hdrRef.current) gsap.fromTo(hdrRef.current, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }) }, [session?.id])
-  useEffect(() => { if (msgsRef.current?.children.length) gsap.fromTo(Array.from(msgsRef.current.children), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.15, stagger: 0.025, ease: "power2.out" }) }, [messages])
+  // Panel + header entrance on session switch
+  useEffect(() => {
+    if (!session) return
+    if (panelRef.current) gsap.fromTo(panelRef.current, { opacity: 0.6, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power2.out" })
+    if (hdrRef.current) gsap.fromTo(hdrRef.current, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "back.out(1.3)" })
+    // Scroll messages to top
+    if (msgsRef.current) msgsRef.current.scrollTop = 0
+  }, [session?.id])
+
+  // Messages staggered entrance
+  useEffect(() => {
+    if (!msgsRef.current?.children.length) return
+    gsap.fromTo(Array.from(msgsRef.current.children), { opacity: 0, y: 10, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.2, stagger: 0.03, ease: "back.out(1.2)" })
+  }, [messages])
 
   const openExplorer = () => session && fetch("/api/open-explorer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: session.projectPath }) })
 
@@ -36,7 +49,7 @@ export function SessionDetail({ session, skipPermissions, adminMode, onResume, o
 
   return (
     <div style={{ padding: "10px 10px 10px 0", height: "100%" }}>
-      <div style={{ height: "100%", borderRadius: 14, background: "var(--bg-1)", border: "1px solid var(--border)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "var(--shadow-sm)" }}>
+      <div ref={panelRef} style={{ height: "100%", borderRadius: 14, background: "var(--bg-1)", border: "1px solid var(--border)", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "var(--shadow-sm)" }}>
         {/* Header */}
         <div ref={hdrRef} style={{ padding: "18px 22px 16px", borderBottom: "1px solid var(--border)", flexShrink: 0, background: "var(--bg-1)" }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
@@ -69,15 +82,16 @@ export function SessionDetail({ session, skipPermissions, adminMode, onResume, o
         {/* Messages */}
         <div ref={msgsRef} style={{ flex: 1, overflowY: "auto", padding: "16px 22px" }}>
           {loading ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 200 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--fg-2)" }}>
-                <div style={{ width: 18, height: 18, border: "2px solid var(--border)", borderTopColor: "var(--accent)", borderRadius: "50%", animation: "spin 0.6s linear infinite" }} />
-                <span style={{ fontWeight: 500 }}>加载中...</span>
-              </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 0" }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} style={{ padding: "12px 14px", borderRadius: 12, background: "var(--bg-2)", height: i === 1 ? 48 : 64, animation: "pulse 1.5s ease-in-out infinite", animationDelay: `${i * 0.2}s` }} />
+              ))}
             </div>
           ) : messages.length === 0 ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 200, flexDirection: "column", gap: 8 }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" strokeWidth="1.5" opacity={0.4}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 200, flexDirection: "column", gap: 10, animation: "fadeIn 0.3s ease" }}>
+              <div style={{ width: 48, height: 48, borderRadius: 14, background: "var(--bg-2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" strokeWidth="1.5" opacity={0.5}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+              </div>
               <span style={{ color: "var(--fg-2)", fontSize: 12, fontWeight: 500 }}>暂无消息</span>
             </div>
           ) : (

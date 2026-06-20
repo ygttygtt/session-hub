@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from "react"
+import { useRef, useEffect, useLayoutEffect, useCallback } from "react"
 import gsap from "gsap"
 import type { ToolType } from "@session-manager/shared"
 
@@ -35,6 +35,8 @@ export function Island(props: Props) {
   const cursorRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const containerRef = useRef<HTMLDivElement>(null)
+  const toolRef = useRef(tool)
+  toolRef.current = tool
 
   useEffect(() => {
     if (!ref.current) return
@@ -43,10 +45,10 @@ export function Island(props: Props) {
   }, [])
 
   // Cursor tracking animation (inspired by nav-header)
-  const updateCursor = useCallback(() => {
+  const updateCursor = useCallback((immediate = false) => {
     const container = containerRef.current
     const cursor = cursorRef.current
-    const activeTab = tabRefs.current.get(tool)
+    const activeTab = tabRefs.current.get(toolRef.current)
     if (!container || !cursor || !activeTab) return
 
     const containerRect = container.getBoundingClientRect()
@@ -54,10 +56,15 @@ export function Island(props: Props) {
     const left = tabRect.left - containerRect.left
     const width = tabRect.width
 
-    gsap.to(cursor, { left, width, opacity: 1, duration: 0.3, ease: "back.out(1.5)" })
-  }, [tool])
+    if (immediate) {
+      gsap.set(cursor, { left, width, opacity: 1 })
+    } else {
+      gsap.to(cursor, { left, width, opacity: 1, duration: 0.3, ease: "back.out(1.5)" })
+    }
+  }, [])
 
-  useEffect(() => { updateCursor() }, [tool, updateCursor])
+  // Update cursor when tool changes
+  useLayoutEffect(() => { updateCursor() }, [tool, updateCursor])
 
   return (
     <div style={{ display: "flex", justifyContent: "center", padding: "14px 20px 6px", position: "relative", zIndex: 50 }}>
@@ -93,6 +100,10 @@ export function Island(props: Props) {
               transition: "none",
             }}
           />
+          <div
+            style={{ position: "absolute", inset: 0, borderRadius: 13 }}
+            onMouseLeave={() => updateCursor()}
+          />
           {tools.map((t) => {
             const active = tool === t.id
             return (
@@ -109,7 +120,6 @@ export function Island(props: Props) {
                   const tr = tab.getBoundingClientRect()
                   gsap.to(cursor, { left: tr.left - cr.left, width: tr.width, opacity: 0.5, duration: 0.2, ease: "power2.out" })
                 }}
-                onMouseLeave={updateCursor}
                 style={{
                   display: "flex",
                   alignItems: "center",

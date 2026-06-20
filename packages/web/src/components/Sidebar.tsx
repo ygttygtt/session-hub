@@ -20,7 +20,8 @@ export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSe
   const [width, setWidth] = useState(280)
   const [resizing, setResizing] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const expandedRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const contentRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+  const animatingRef = useRef<Set<string>>(new Set())
 
   // Animate items when projects change
   useEffect(() => {
@@ -29,25 +30,67 @@ export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSe
   }, [projects])
 
   const toggleCollapse = useCallback((path: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      const isCollapsing = !next.has(path)
-      if (isCollapsing) {
-        next.add(path)
-      } else {
-        next.delete(path)
-        // Animate expand
-        requestAnimationFrame(() => {
-          const el = expandedRefs.current.get(path)
-          if (!el) return
-          const children = el.children
-          gsap.fromTo(el, { height: 0, opacity: 0 }, { height: "auto", opacity: 1, duration: 0.3, ease: "power2.out" })
-          gsap.fromTo(Array.from(children), { opacity: 0, x: -10, scale: 0.96 }, { opacity: 1, x: 0, scale: 1, duration: 0.25, stagger: 0.03, ease: "back.out(1.5)", delay: 0.05 })
-        })
-      }
-      return next
-    })
-  }, [])
+    const el = contentRefs.current.get(path)
+    if (!el || animatingRef.current.has(path)) return
+
+    const isCurrentlyCollapsed = collapsed.has(path)
+
+    if (isCurrentlyCollapsed) {
+      // EXPAND: measure natural height, start at 0, animate open
+      animatingRef.current.add(path)
+      setCollapsed((prev) => { const n = new Set(prev); n.delete(path); return n })
+
+      // Measure natural height
+      el.style.height = "auto"
+      el.style.overflow = "hidden"
+      const naturalHeight = el.scrollHeight
+      el.style.height = "0px"
+
+      // Animate container height
+      gsap.to(el, {
+        height: naturalHeight,
+        duration: 0.35,
+        ease: "power2.out",
+        onComplete: () => {
+          el.style.height = "auto"
+          el.style.overflow = ""
+          animatingRef.current.delete(path)
+        },
+      })
+
+      // Stagger children
+      const children = Array.from(el.children)
+      gsap.fromTo(children,
+        { opacity: 0, x: -12, scale: 0.95 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.25, stagger: 0.03, ease: "back.out(1.5)", delay: 0.05 }
+      )
+    } else {
+      // COLLAPSE: animate to 0, then set collapsed
+      animatingRef.current.add(path)
+      const currentHeight = el.scrollHeight
+      el.style.overflow = "hidden"
+
+      gsap.to(el, {
+        height: 0,
+        duration: 0.3,
+        ease: "power2.in",
+        onComplete: () => {
+          setCollapsed((prev) => { const n = new Set(prev); n.add(path); return n })
+          animatingRef.current.delete(path)
+        },
+      })
+
+      const children = Array.from(el.children)
+      gsap.to(children, {
+        opacity: 0,
+        x: -8,
+        scale: 0.96,
+        duration: 0.15,
+        stagger: 0.02,
+        ease: "power2.in",
+      })
+    }
+  }, [collapsed])
 
   const cleanupRef = useRef<(() => void) | null>(null)
   useEffect(() => { return () => { cleanupRef.current?.() } }, [])
@@ -138,16 +181,17 @@ export function Sidebar({ projects, selectedId, selectedSessions, onSelect, onSe
                     <span style={{ fontSize: 10, color: "var(--fg-2)", marginLeft: 8, padding: "1px 7px", borderRadius: 10, background: "var(--bg)", fontWeight: 600 }}>{project.sessions.length}</span>
                   </div>
 
-                  {/* Sessions — animated expand */}
-                  {!isCollapsed && (
-                    <div ref={(el) => { if (el) expandedRefs.current.set(project.path, el); else expandedRefs.current.delete(project.path) }} style={{ marginLeft: 16, paddingLeft: 10, borderLeft: "1px solid var(--border)", overflow: "hidden" }}>
-                      {project.sessions.map((s, si) => (
-                        <div key={`${s.tool}-${s.id}`} onContextMenu={(e) => onContextMenu(e, s)}>
-                          <SessionCard session={s} selected={selectedId === `${s.tool}-${s.id}`} checked={selectedIds.has(`${s.tool}-${s.id}`)} onSelect={() => onSelect(s)} onCheck={(c) => onSelectSession(s, c)} onResume={() => onResume(s)} onDelete={() => onDelete(s)} />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {/* Sessions — always in DOM, height animated by gsap */}
+                  <div
+                    ref={(el) => { if (el) contentRefs.current.set(project.path, el); else contentRefs.current.delete(project.path) }}
+                    style={{ marginLeft: 16, paddingLeft: 10, borderLeft: "1px solid var(--border)", height: isCollapsed ? 0 : "auto", overflow: "hidden" }}
+                  >
+                    {project.sessions.map((s) => (
+                      <div key={`${s.tool}-${s.id}`} onContextMenu={(e) => onContextMenu(e, s)}>
+                        <SessionCard session={s} selected={selectedId === `${s.tool}-${s.id}`} checked={selectedIds.has(`${s.tool}-${s.id}`)} onSelect={() => onSelect(s)} onCheck={(c) => onSelectSession(s, c)} onResume={() => onResume(s)} onDelete={() => onDelete(s)} />
+                      </div>
+                    ))}
+                  </div>
 
                   {/* Project separator — Codex style */}
                   {pi < projects.length - 1 && (
