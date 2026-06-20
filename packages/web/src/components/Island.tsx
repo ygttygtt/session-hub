@@ -85,7 +85,7 @@ export function Island(props: Props) {
         {/* Tool pills with cursor */}
         <div
           ref={containerRef}
-          style={{ display: "flex", gap: 2, padding: 3, borderRadius: 13, background: "var(--bg-2)", position: "relative" }}
+          style={{ display: "flex", gap: 2, padding: 3, borderRadius: 12, background: "var(--bg-2)", position: "relative" }}
           onMouseLeave={() => positionCursor()}
         >
           {/* Animated cursor background */}
@@ -95,8 +95,8 @@ export function Island(props: Props) {
               position: "absolute",
               top: 3,
               height: "calc(100% - 6px)",
-              borderRadius: 10,
-              background: "var(--fg)",
+              borderRadius: 9,
+              background: "var(--accent)",
               opacity: 0,
               pointerEvents: "none",
               zIndex: 0,
@@ -119,7 +119,7 @@ export function Island(props: Props) {
                   gsap.to(cursor, {
                     left: tr.left - cr.left,
                     width: tr.width,
-                    opacity: t.id === tool ? 1 : 0.6,
+                    opacity: t.id === tool ? 1 : 0.45,
                     duration: 0.2,
                     ease: "power2.out",
                     overwrite: "auto",
@@ -129,11 +129,11 @@ export function Island(props: Props) {
                   display: "flex",
                   alignItems: "center",
                   padding: "5px 12px",
-                  borderRadius: 10,
+                  borderRadius: 9,
                   fontSize: 12,
                   fontWeight: active ? 600 : 400,
                   background: "transparent",
-                  color: active ? "var(--bg)" : "var(--fg-1)",
+                  color: active ? "#fff" : "var(--fg)",
                   position: "relative",
                   zIndex: 1,
                   transition: "color 0.2s ease",
