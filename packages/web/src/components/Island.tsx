@@ -1,4 +1,4 @@
-import { useRef, useEffect, useLayoutEffect, useCallback } from "react"
+import { useRef, useEffect, useCallback } from "react"
 import gsap from "gsap"
 import type { ToolType } from "@session-manager/shared"
 
@@ -35,36 +35,35 @@ export function Island(props: Props) {
   const cursorRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const containerRef = useRef<HTMLDivElement>(null)
-  const toolRef = useRef(tool)
-  toolRef.current = tool
 
+  // Entrance animation
   useEffect(() => {
     if (!ref.current) return
     const tl = gsap.fromTo(ref.current, { y: -30, opacity: 0, scale: 0.92 }, { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: "back.out(1.7)" })
     return () => { tl.kill() }
   }, [])
 
-  // Cursor tracking animation (inspired by nav-header)
-  const updateCursor = useCallback((immediate = false) => {
+  // Position cursor to active tab (pure DOM, no React state conflicts)
+  const positionCursor = useCallback(() => {
     const container = containerRef.current
     const cursor = cursorRef.current
-    const activeTab = tabRefs.current.get(toolRef.current)
+    const activeTab = tabRefs.current.get(tool)
     if (!container || !cursor || !activeTab) return
 
-    const containerRect = container.getBoundingClientRect()
-    const tabRect = activeTab.getBoundingClientRect()
-    const left = tabRect.left - containerRect.left
-    const width = tabRect.width
+    const cr = container.getBoundingClientRect()
+    const tr = activeTab.getBoundingClientRect()
+    gsap.to(cursor, {
+      left: tr.left - cr.left,
+      width: tr.width,
+      opacity: 1,
+      duration: 0.3,
+      ease: "back.out(1.5)",
+      overwrite: "auto",
+    })
+  }, [tool])
 
-    if (immediate) {
-      gsap.set(cursor, { left, width, opacity: 1 })
-    } else {
-      gsap.to(cursor, { left, width, opacity: 1, duration: 0.3, ease: "back.out(1.5)" })
-    }
-  }, [])
-
-  // Update cursor when tool changes
-  useLayoutEffect(() => { updateCursor() }, [tool, updateCursor])
+  // Update cursor position when tool changes
+  useEffect(() => { positionCursor() }, [tool, positionCursor])
 
   return (
     <div style={{ display: "flex", justifyContent: "center", padding: "14px 20px 6px", position: "relative", zIndex: 50 }}>
@@ -84,7 +83,11 @@ export function Island(props: Props) {
         }}
       >
         {/* Tool pills with cursor */}
-        <div ref={containerRef} style={{ display: "flex", gap: 2, padding: 3, borderRadius: 13, background: "var(--bg-2)", position: "relative" }}>
+        <div
+          ref={containerRef}
+          style={{ display: "flex", gap: 2, padding: 3, borderRadius: 13, background: "var(--bg-2)", position: "relative" }}
+          onMouseLeave={() => positionCursor()}
+        >
           {/* Animated cursor background */}
           <div
             ref={cursorRef}
@@ -97,12 +100,7 @@ export function Island(props: Props) {
               opacity: 0,
               pointerEvents: "none",
               zIndex: 0,
-              transition: "none",
             }}
-          />
-          <div
-            style={{ position: "absolute", inset: 0, borderRadius: 13 }}
-            onMouseLeave={() => updateCursor()}
           />
           {tools.map((t) => {
             const active = tool === t.id
@@ -118,7 +116,14 @@ export function Island(props: Props) {
                   if (!container || !cursor || !tab) return
                   const cr = container.getBoundingClientRect()
                   const tr = tab.getBoundingClientRect()
-                  gsap.to(cursor, { left: tr.left - cr.left, width: tr.width, opacity: 0.5, duration: 0.2, ease: "power2.out" })
+                  gsap.to(cursor, {
+                    left: tr.left - cr.left,
+                    width: tr.width,
+                    opacity: t.id === tool ? 1 : 0.6,
+                    duration: 0.2,
+                    ease: "power2.out",
+                    overwrite: "auto",
+                  })
                 }}
                 style={{
                   display: "flex",
