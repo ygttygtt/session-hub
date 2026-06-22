@@ -4,16 +4,19 @@ import type { Project, Session, Message, ToolType } from "@session-manager/share
 export function useSessions(tool?: ToolType | "all") {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchProjects = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const url = tool && tool !== "all" ? `/api/projects?tool=${tool}` : "/api/projects"
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       setProjects(data)
-    } catch {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "读取会话失败")
       // Keep previous data on error
     } finally {
       setLoading(false)
@@ -22,7 +25,7 @@ export function useSessions(tool?: ToolType | "all") {
 
   useEffect(() => { fetchProjects() }, [fetchProjects])
 
-  return { projects, loading, refresh: fetchProjects }
+  return { projects, loading, error, refresh: fetchProjects }
 }
 
 export function useMessages(tool: string, id: string | null) {
