@@ -124,7 +124,7 @@ export function ExplorerView({ projects, selectedId, selectedIds, onSelect, onCh
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         </button>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--fg-2)" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" /></svg>
-        <span style={{ fontSize: 12, color: "var(--fg-1)" }}>会话</span>
+        <span onClick={() => setOpenProject(null)} style={{ fontSize: 12, color: "var(--fg-1)", cursor: "pointer", padding: "2px 4px", borderRadius: 4, transition: "all 0.12s ease" }} onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; e.currentTarget.style.background = "var(--accent-soft)" }} onMouseLeave={(e) => { e.currentTarget.style.color = "var(--fg-1)"; e.currentTarget.style.background = "transparent" }}>会话</span>
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--fg-2)" strokeWidth="1.5"><path d="M3.5 2l3.5 3-3.5 3" /></svg>
         <span style={{ fontSize: 12, color: "var(--fg)", fontWeight: 600 }}>{openProject.name}</span>
         <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--fg-2)" }}>{sortedSessions.length} 个会话</span>

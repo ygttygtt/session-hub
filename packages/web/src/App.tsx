@@ -151,7 +151,7 @@ export function App() {
           />
         ) : (
           <div style={{ padding: "10px 0 10px 10px", flexShrink: 0, display: "flex" }}>
-            <div style={{ width: 380, flexShrink: 0, borderRadius: 14, background: "var(--bg-1)", border: "1px solid var(--border)", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div style={{ width: viewMode === "explorer" ? 480 : 380, flexShrink: 0, borderRadius: 14, background: "var(--bg-1)", border: "1px solid var(--border)", overflow: "hidden", display: "flex", flexDirection: "column", transition: "width 0.2s ease" }}>
               <ExplorerView
                 projects={filteredProjects}
                 selectedId={selected ? `${selected.tool}-${selected.id}` : null}
